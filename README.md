@@ -10,7 +10,7 @@ Constantine is not in Dalamud's main plugin list; add its repository once:
 
 1. In game, type `/xlsettings` and open the **Experimental** tab.
 2. Under **Custom Plugin Repositories**, paste:
-   `PLUGIN_REPO_URL (coming soon)`
+   `https://raw.githubusercontent.com/chockydiscki/Constantine/main/repo.json`
 3. Click **+**, make sure **Enabled** is ticked, then **Save and Close**.
 4. Type `/xlplugins`, search for **Constantine**, and click **Install**.
 
