@@ -1,0 +1,9 @@
+{
+  "Author": "Disco",
+  "Name": "Constantine",
+  "Punchline": "Sync unlocked and cleared duties to FFXIV Dungeon Tracker or export JSON locally.",
+  "Description": "Read-only Dalamud plugin that exports unlocked and cleared FFXIV duties to JSON or syncs them over HTTPS to the FFXIV Dungeon Tracker.",
+  "Tags": ["duties", "tracker", "export", "progression", "checklist"],
+  "RepoUrl": "https://github.com/chockydiscki/Constantine",
+  "AcceptsFeedback": false
+}

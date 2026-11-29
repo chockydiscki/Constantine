@@ -1,0 +1,28 @@
+# Environment & secrets
+.env
+.env.*
+!.env.example
+
+# Scratch & local exports
+tmp/
+exports/
+
+# .NET & Dalamud build artifacts
+[Bb]in/
+[Oo]bj/
+[Dd]ebug/
+[Rr]elease/
+x64/
+TestResults/
+BenchmarkDotNet.Artifacts/
+dalamud/
+*.nupkg
+*.snupkg
+
+# IDE files
+.vs/
+.idea/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
