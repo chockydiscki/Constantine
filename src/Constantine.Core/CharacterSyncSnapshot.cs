@@ -8,6 +8,29 @@ namespace Constantine.Core;
 public static class ProgressionCategories
 {
     public const string Duties = "duties";
+    public const string Mounts = "mounts";
+    public const string Minions = "minions";
+    public const string OrchestrionRolls = "orchestrion_rolls";
+    public const string TripleTriadCards = "triple_triad_cards";
+    public const string Emotes = "emotes";
+    public const string Hairstyles = "hairstyles";
+    public const string Bardings = "bardings";
+    public const string FashionAccessories = "fashion_accessories";
+    public const string Facewear = "facewear";
+
+    /// <summary>The collectible categories and their names in the window, in the site's order.</summary>
+    public static readonly (string Key, string Label)[] Collectibles =
+    [
+        (Mounts, "Mounts"),
+        (Minions, "Minions"),
+        (OrchestrionRolls, "Orchestrion rolls"),
+        (TripleTriadCards, "Triple Triad cards"),
+        (Emotes, "Emotes"),
+        (Hairstyles, "Hairstyles"),
+        (Bardings, "Bardings"),
+        (FashionAccessories, "Fashion accessories"),
+        (Facewear, "Facewear"),
+    ];
 }
 
 public sealed record CategoryReadResult(

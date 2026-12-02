@@ -11,6 +11,15 @@ using Dalamud.Interface.Windowing;
 using Dalamud.Networking.Http;
 using Dalamud.Plugin;
 using Dalamud.Plugin.Services;
+using BuddyEquipSheet = Lumina.Excel.Sheets.BuddyEquip;
+using CharaMakeCustomizeSheet = Lumina.Excel.Sheets.CharaMakeCustomize;
+using CompanionSheet = Lumina.Excel.Sheets.Companion;
+using EmoteSheet = Lumina.Excel.Sheets.Emote;
+using GlassesSheet = Lumina.Excel.Sheets.Glasses;
+using MountSheet = Lumina.Excel.Sheets.Mount;
+using OrchestrionSheet = Lumina.Excel.Sheets.Orchestrion;
+using OrnamentSheet = Lumina.Excel.Sheets.Ornament;
+using TripleTriadCardSheet = Lumina.Excel.Sheets.TripleTriadCard;
 
 namespace Constantine;
 
@@ -52,7 +61,37 @@ public sealed class Plugin : IDalamudPlugin
 
         Configuration configuration = _pluginInterface.GetPluginConfig() as Configuration ?? new Configuration();
         ConfigurationSettingsStore settingsStore = new(_pluginInterface, configuration, message => _pluginLog.Warning("{Message}", message));
-        IGameCategoryCollector[] collectors = [new DutyCollector(unlockState, dataManager, pluginLog)];
+        IGameCategoryCollector[] collectors =
+        [
+            new DutyCollector(unlockState, dataManager, pluginLog),
+            new OwnedRowCollector<MountSheet>(ProgressionCategories.Mounts, dataManager, pluginLog, static row => !row.Singular.IsEmpty, unlockState.IsMountUnlocked),
+            new OwnedRowCollector<CompanionSheet>(ProgressionCategories.Minions, dataManager, pluginLog, static row => !row.Singular.IsEmpty, unlockState.IsCompanionUnlocked),
+            new OwnedRowCollector<OrchestrionSheet>(ProgressionCategories.OrchestrionRolls, dataManager, pluginLog, static row => !row.Name.IsEmpty, unlockState.IsOrchestrionUnlocked),
+            new OwnedRowCollector<TripleTriadCardSheet>(ProgressionCategories.TripleTriadCards, dataManager, pluginLog, static row => !row.Name.IsEmpty, unlockState.IsTripleTriadCardUnlocked),
+            new OwnedRowCollector<EmoteSheet>(ProgressionCategories.Emotes, dataManager, pluginLog, static row => !row.Name.IsEmpty && row.UnlockLink != 0, unlockState.IsEmoteUnlocked),
+            // A hairstyle has ~18 CharaMakeCustomize rows (one per race and gender)
+            // sharing one UnlockLink, which is the id hairstyle items point at
+            // (ItemAction.Data[0]) and that the website stores as game_id.
+            new OwnedRowCollector<CharaMakeCustomizeSheet>(
+                ProgressionCategories.Hairstyles,
+                dataManager,
+                pluginLog,
+                static row => row.IsPurchasable && row.UnlockLink != 0,
+                unlockState.IsCharaMakeCustomizeUnlocked,
+                idOf: static row => row.UnlockLink,
+                groupOf: static row => row.UnlockLink),
+            new OwnedRowCollector<BuddyEquipSheet>(ProgressionCategories.Bardings, dataManager, pluginLog, static row => !row.Name.IsEmpty, unlockState.IsBuddyEquipUnlocked),
+            new OwnedRowCollector<OrnamentSheet>(ProgressionCategories.FashionAccessories, dataManager, pluginLog, static row => !row.Singular.IsEmpty, unlockState.IsOrnamentUnlocked),
+            // Facewear unlocks by GlassesStyle; the first Glasses row of each style
+            // is the style row listed on the website.
+            new OwnedRowCollector<GlassesSheet>(
+                ProgressionCategories.Facewear,
+                dataManager,
+                pluginLog,
+                static row => !row.Name.IsEmpty,
+                unlockState.IsGlassesUnlocked,
+                groupOf: static row => row.Style.RowId),
+        ];
         DalamudSnapshotSource snapshotSource = new(clientState, playerState, objectTable, dataManager, framework, pluginLog, collectors);
 
         _coordinator = new SyncCoordinator(

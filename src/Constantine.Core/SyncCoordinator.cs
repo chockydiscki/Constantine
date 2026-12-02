@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -32,6 +33,8 @@ public sealed record CoordinatorSnapshotView
     public string HomeWorld { get; init; } = string.Empty;
     public int DutiesUnlockedCount { get; init; }
     public int DutiesCompletedCount { get; init; }
+    /// <summary>Owned rows per collectible category key (ProgressionCategories.Collectibles).</summary>
+    public IReadOnlyDictionary<string, int> OwnedCounts { get; init; } = new Dictionary<string, int>();
     public int LoadedCategoryCount { get; init; }
     public DateTimeOffset? LastRefreshedAt { get; init; }
 }
@@ -44,6 +47,8 @@ public sealed record CoordinatorSyncView
     public DateTimeOffset? LastSyncedAt { get; init; }
     public string StatusMessage { get; init; } = string.Empty;
     public string VerifiedProfileText { get; init; } = string.Empty;
+    /// <summary>The capture this view belongs to; empty before the first capture.</summary>
+    public string CharacterHash { get; init; } = string.Empty;
 }
 
 public sealed class SyncClientLease : IDisposable
@@ -78,6 +83,8 @@ public sealed class SyncCoordinator : IDisposable
     public static readonly TimeSpan DefaultDebounceDelay = TimeSpan.FromSeconds(8);
     public static readonly TimeSpan DefaultManualSyncCooldown = TimeSpan.FromSeconds(10);
 
+    private static readonly CoordinatorSyncView EmptySyncView = new();
+
     private readonly IGameSnapshotSource _snapshotSource;
     private readonly ISyncSettingsStore _settingsStore;
     private readonly Func<Uri, SyncClientLease> _clientFactory;
@@ -97,6 +104,14 @@ public sealed class SyncCoordinator : IDisposable
     private CharacterSyncSnapshot? _latestSnapshot;
     private CoordinatorSnapshotView _snapshotView = new();
     private CoordinatorSyncView _syncView = new();
+    private readonly Dictionary<string, CoordinatorSyncView> _syncViews = new(StringComparer.Ordinal);
+    private string _activeCharacterHash = string.Empty;
+    private long _linkedLodestoneId;
+    private string _linkedCharacterName = string.Empty;
+    private string _linkedHomeWorld = string.Empty;
+    private string _verifiedProfileText = string.Empty;
+    private bool _linkedCharacterKnown;
+    private readonly HashSet<string> _linkedCharacterHashes = new(StringComparer.Ordinal);
     private bool _isAutoSyncPaused;
     private bool _disposed;
 
@@ -126,7 +141,36 @@ public sealed class SyncCoordinator : IDisposable
 
     public CoordinatorSnapshotView GetSnapshotView() => Volatile.Read(ref _snapshotView);
 
-    public CoordinatorSyncView GetSyncView() => Volatile.Read(ref _syncView);
+    public CoordinatorSyncView GetSyncView()
+    {
+        lock (_stateLock)
+        {
+            CoordinatorSnapshotView snapshot = Volatile.Read(ref _snapshotView);
+            if (!snapshot.IsReady || string.IsNullOrEmpty(snapshot.CharacterHash))
+            {
+                if (string.IsNullOrEmpty(_activeCharacterHash)
+                    && string.IsNullOrEmpty(_syncView.CharacterHash)
+                    && (_syncView.IsBusy || _syncView.IsAutoSyncPaused || !string.IsNullOrEmpty(_syncView.StatusMessage)))
+                {
+                    return _syncView with
+                    {
+                        VerifiedProfileText = string.Empty,
+                        LastSyncedAt = null,
+                    };
+                }
+
+                return EmptySyncView;
+            }
+
+            if (_activeCharacterHash != snapshot.CharacterHash
+                || _syncView.CharacterHash != snapshot.CharacterHash)
+            {
+                return EmptySyncView;
+            }
+
+            return _syncView;
+        }
+    }
 
     public CharacterSyncSnapshot? GetLatestSnapshot() => Volatile.Read(ref _latestSnapshot);
 
@@ -215,6 +259,18 @@ public sealed class SyncCoordinator : IDisposable
         lock (_stateLock)
         {
             _isAutoSyncPaused = false;
+            _linkedLodestoneId = 0;
+            _linkedCharacterKnown = false;
+            _linkedCharacterName = string.Empty;
+            _linkedHomeWorld = string.Empty;
+            _verifiedProfileText = string.Empty;
+            _linkedCharacterHashes.Clear();
+            _syncViews.Clear();
+            _syncView = new CoordinatorSyncView
+            {
+                CharacterHash = _activeCharacterHash,
+                IsAutoSyncPaused = false,
+            };
         }
 
         UpdateSyncView(current => current with
@@ -247,6 +303,13 @@ public sealed class SyncCoordinator : IDisposable
         lock (_stateLock)
         {
             _isAutoSyncPaused = false;
+            if (!string.IsNullOrEmpty(_syncView.CharacterHash))
+            {
+                _syncViews[_syncView.CharacterHash] = _syncView;
+            }
+
+            _activeCharacterHash = string.Empty;
+            _syncView = new CoordinatorSyncView();
         }
 
         Volatile.Write(ref _latestSnapshot, null);
@@ -366,16 +429,46 @@ public sealed class SyncCoordinator : IDisposable
                 isPaused = _isAutoSyncPaused;
             }
 
-            string profileText = result.IsSuccess && result.Profile is not null
-                ? result.Message
-                : string.Empty;
+            string statusMessage = result.Message;
+            bool linked = false;
+            if (result.IsSuccess && result.Profile is not null)
+            {
+                string characterMismatchMessage;
+                bool snapshotReady;
+                lock (_stateLock)
+                {
+                    if ((_linkedLodestoneId != 0 && _linkedLodestoneId != result.Profile.LodestoneId)
+                        || !result.Profile.Bound)
+                    {
+                        _linkedCharacterHashes.Clear();
+                        _syncViews.Clear();
+                    }
+
+                    _linkedLodestoneId = result.Profile.LodestoneId;
+                    _linkedCharacterKnown = true;
+                    _linkedCharacterName = (result.Profile.CharacterName ?? string.Empty).Trim();
+                    _linkedHomeWorld = (result.Profile.HomeWorld ?? string.Empty).Trim();
+                    _verifiedProfileText = result.Message;
+                    CoordinatorSnapshotView snapshot = Volatile.Read(ref _snapshotView);
+                    snapshotReady = snapshot.IsReady;
+                    linked = snapshotReady
+                        && IsLinkedCharacterLocked(snapshot.CharacterHash, snapshot.CharacterName, snapshot.HomeWorld);
+                    characterMismatchMessage = TrackerSyncClient.CharacterMismatchMessage(
+                        _linkedCharacterName, includePaused: isPaused);
+                }
+
+                if (!linked && snapshotReady)
+                {
+                    statusMessage = characterMismatchMessage;
+                }
+            }
 
             UpdateSyncView(current => current with
             {
                 IsBusy = false,
                 IsAutoSyncPaused = isPaused,
-                VerifiedProfileText = profileText,
-                StatusMessage = result.Message,
+                VerifiedProfileText = linked ? _verifiedProfileText : string.Empty,
+                StatusMessage = statusMessage,
             });
         }
         catch (OperationCanceledException)
@@ -623,17 +716,18 @@ public sealed class SyncCoordinator : IDisposable
 
             UpdateSyncView(current => current with { IsBusy = true, StatusMessage = "Syncing progression..." });
 
+            string linkedCharacterName;
+            lock (_stateLock)
+            {
+                linkedCharacterName = _linkedCharacterName;
+            }
+
             SyncSnapshotResult result = await client!
-                .SyncSnapshotAsync(syncToken, payloadSnapshot, cancellationToken)
+                .SyncSnapshotAsync(syncToken, payloadSnapshot, cancellationToken, linkedCharacterName)
                 .ConfigureAwait(false);
 
             if (result.IsSuccess)
             {
-                lock (_stateLock)
-                {
-                    _isAutoSyncPaused = false;
-                }
-
                 if (digestsToMerge.Count > 0)
                 {
                     _settingsStore.MergeSyncedDigests(capture.CharacterHash, digestsToMerge);
@@ -642,14 +736,26 @@ public sealed class SyncCoordinator : IDisposable
                 _logInformation?.Invoke(
                     $"Synced {payloadSnapshot.Categories.Count} category(s) for character prefix {CharacterIdentity.GetShortPrefix(capture.CharacterHash)}.");
 
-                UpdateSyncView(current => current with
+                DateTimeOffset now = DateTimeOffset.UtcNow;
+                lock (_stateLock)
                 {
-                    IsBusy = false,
-                    IsAutoSyncPaused = false,
-                    LastSyncedAt = DateTimeOffset.UtcNow,
-                    CooldownEndsAt = isManual ? DateTimeOffset.UtcNow.Add(_manualSyncCooldown) : current.CooldownEndsAt,
-                    StatusMessage = result.Message,
-                });
+                    _isAutoSyncPaused = false;
+                    _linkedCharacterKnown = true;
+                    _linkedCharacterHashes.Add(capture.CharacterHash);
+                    _linkedCharacterName = (capture.CharacterName ?? string.Empty).Trim();
+                    _linkedHomeWorld = (capture.HomeWorld ?? string.Empty).Trim();
+                    _syncView = _syncView with
+                    {
+                        CharacterHash = string.IsNullOrEmpty(_syncView.CharacterHash) ? capture.CharacterHash : _syncView.CharacterHash,
+                        IsBusy = false,
+                        IsAutoSyncPaused = false,
+                        VerifiedProfileText = _verifiedProfileText,
+                        LastSyncedAt = now,
+                        CooldownEndsAt = isManual ? now.Add(_manualSyncCooldown) : _syncView.CooldownEndsAt,
+                        StatusMessage = result.Message,
+                    };
+                }
+
                 return;
             }
 
@@ -694,6 +800,9 @@ public sealed class SyncCoordinator : IDisposable
         }
     }
 
+    private static int OwnedCount(CharacterSyncSnapshot snapshot, string categoryKey) =>
+        snapshot.Categories.TryGetValue(categoryKey, out CategoryProgressPayload? payload) ? payload.Unlocked.Length : 0;
+
     private void PublishSnapshot(CharacterSyncSnapshot fullSnapshot)
     {
         Volatile.Write(ref _latestSnapshot, fullSnapshot);
@@ -715,10 +824,110 @@ public sealed class SyncCoordinator : IDisposable
             HomeWorld = fullSnapshot.HomeWorld,
             DutiesUnlockedCount = dutiesUnlocked,
             DutiesCompletedCount = dutiesCompleted,
+            OwnedCounts = ProgressionCategories.Collectibles.ToDictionary(c => c.Key, c => OwnedCount(fullSnapshot, c.Key)),
             LoadedCategoryCount = fullSnapshot.Categories.Count,
             LastRefreshedAt = DateTimeOffset.UtcNow,
         });
+        SwitchSyncView(fullSnapshot.CharacterHash);
+        UpdateCharacterMismatchMessageForCurrentCharacter();
     }
+
+    private void SwitchSyncView(string characterHash)
+    {
+        lock (_stateLock)
+        {
+            _activeCharacterHash = characterHash;
+            if (!string.IsNullOrEmpty(_syncView.CharacterHash)
+                && _syncView.CharacterHash != characterHash)
+            {
+                _syncViews[_syncView.CharacterHash] = _syncView;
+            }
+
+            CoordinatorSyncView next = new();
+            if (_syncView.CharacterHash == characterHash)
+            {
+                next = _syncView;
+            }
+            else if (_syncViews.TryGetValue(characterHash, out CoordinatorSyncView? stored))
+            {
+                next = stored;
+            }
+
+            _syncView = WithCharacterState(next, characterHash);
+        }
+    }
+
+    private CoordinatorSyncView WithCharacterState(CoordinatorSyncView view, string characterHash)
+    {
+        CoordinatorSnapshotView snapshot = Volatile.Read(ref _snapshotView);
+        bool linked = snapshot.IsReady
+            && snapshot.CharacterHash == characterHash
+            && IsLinkedCharacterLocked(characterHash, snapshot.CharacterName, snapshot.HomeWorld);
+        return view with
+        {
+            CharacterHash = characterHash,
+            IsAutoSyncPaused = _isAutoSyncPaused,
+            VerifiedProfileText = linked ? _verifiedProfileText : string.Empty,
+            LastSyncedAt = linked ? view.LastSyncedAt : null,
+        };
+    }
+
+    private void UpdateCharacterMismatchMessageForCurrentCharacter()
+    {
+        lock (_stateLock)
+        {
+            if (!_linkedCharacterKnown)
+            {
+                return;
+            }
+
+            CoordinatorSnapshotView snapshot = Volatile.Read(ref _snapshotView);
+            if (!snapshot.IsReady)
+            {
+                return;
+            }
+
+            bool linked = IsLinkedCharacterLocked(
+                snapshot.CharacterHash, snapshot.CharacterName, snapshot.HomeWorld);
+            if (linked)
+            {
+                if (IsCharacterMismatchMessage(_syncView.StatusMessage))
+                {
+                    _syncView = _syncView with { StatusMessage = string.Empty };
+                }
+
+                return;
+            }
+
+            if (!IsCharacterMismatchMessage(_syncView.StatusMessage))
+            {
+                _syncView = _syncView with
+                {
+                    StatusMessage = TrackerSyncClient.CharacterMismatchMessage(
+                        _linkedCharacterName, includePaused: false),
+                };
+            }
+        }
+    }
+
+    private bool IsLinkedCharacterLocked(string characterHash, string characterName, string homeWorld)
+    {
+        if (!_linkedCharacterKnown)
+        {
+            return false;
+        }
+
+        if (_linkedCharacterHashes.Contains(characterHash))
+        {
+            return true;
+        }
+
+        return string.Equals(characterName?.Trim(), _linkedCharacterName, StringComparison.OrdinalIgnoreCase)
+            && string.Equals(homeWorld?.Trim(), _linkedHomeWorld, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static bool IsCharacterMismatchMessage(string message) =>
+        message.StartsWith("This website account tracks ", StringComparison.Ordinal);
 
     private bool IsAutoSyncAllowedNow(string characterHash)
     {
@@ -813,14 +1022,28 @@ public sealed class SyncCoordinator : IDisposable
 
     private void UpdateSyncView(Func<CoordinatorSyncView, CoordinatorSyncView> updater)
     {
-        while (true)
+        lock (_stateLock)
         {
-            CoordinatorSyncView current = Volatile.Read(ref _syncView);
-            CoordinatorSyncView updated = updater(current);
-            if (ReferenceEquals(Interlocked.CompareExchange(ref _syncView, updated, current), current))
+            CoordinatorSyncView updated = updater(_syncView);
+            if (string.IsNullOrEmpty(updated.CharacterHash))
             {
-                return;
+                string characterHash = _activeCharacterHash;
+                if (string.IsNullOrEmpty(characterHash))
+                {
+                    CoordinatorSnapshotView snapshot = Volatile.Read(ref _snapshotView);
+                    if (snapshot.IsReady)
+                    {
+                        characterHash = snapshot.CharacterHash;
+                    }
+                }
+
+                if (!string.IsNullOrEmpty(characterHash))
+                {
+                    updated = updated with { CharacterHash = characterHash };
+                }
             }
+
+            _syncView = updated;
         }
     }
 }

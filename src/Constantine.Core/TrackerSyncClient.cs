@@ -146,7 +146,7 @@ public static class SyncTokenValidator
 
 public sealed class TrackerSyncClient : IDisposable
 {
-    public const string DefaultUserAgent = "Constantine/1.0.0";
+    public const string DefaultUserAgent = "Constantine/1.1.0";
     public const int GzipThresholdBytes = 4096;
     public const int MaxWireBodyBytes = 65536;
 
@@ -332,7 +332,8 @@ public sealed class TrackerSyncClient : IDisposable
     public async Task<SyncSnapshotResult> SyncSnapshotAsync(
         string syncToken,
         CharacterSyncSnapshot snapshot,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        string? linkedCharacterName = null)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         ArgumentNullException.ThrowIfNull(snapshot);
@@ -409,7 +410,7 @@ public sealed class TrackerSyncClient : IDisposable
                     IsSuccess = false,
                     StatusCode = response.StatusCode,
                     ShouldPauseAutoSync = isClientError,
-                    Message = DescribeErrorStatus(response.StatusCode),
+                    Message = DescribeErrorStatus(response.StatusCode, linkedCharacterName),
                 };
             }
             catch (TaskCanceledException) when (!cancellationToken.IsCancellationRequested)
@@ -517,14 +518,23 @@ public sealed class TrackerSyncClient : IDisposable
         return TimeSpan.FromMilliseconds(milliseconds);
     }
 
-    private static string DescribeErrorStatus(HttpStatusCode statusCode)
+    public static string CharacterMismatchMessage(string? linkedCharacterName, bool includePaused)
+    {
+        string name = (linkedCharacterName ?? string.Empty).Trim();
+        string message = name.Length == 0
+            ? "This website account tracks another character only. To track this character, use a separate website account"
+            : $"This website account tracks {name} only. To track this character, use a separate website account";
+        return includePaused ? message + " — auto-sync paused (409)." : message + ".";
+    }
+
+    private static string DescribeErrorStatus(HttpStatusCode statusCode, string? linkedCharacterName = null)
     {
         return statusCode switch
         {
             HttpStatusCode.Unauthorized => "Sync token was rejected or revoked (401) — auto-sync paused.",
             HttpStatusCode.Forbidden => "Character is not claimed or Lodestone-verified on your account (403) — auto-sync paused.",
             HttpStatusCode.NotFound => "Sync endpoint not found (404) — check your Server URL; auto-sync paused.",
-            HttpStatusCode.Conflict => "Logged into a different character than linked on your account (409) — auto-sync paused.",
+            HttpStatusCode.Conflict => CharacterMismatchMessage(linkedCharacterName, includePaused: true),
             HttpStatusCode.RequestEntityTooLarge => "Snapshot payload exceeded server size limit (413) — auto-sync paused.",
             HttpStatusCode.UnprocessableEntity => "Server rejected snapshot payload (422) — auto-sync paused.",
             HttpStatusCode.BadRequest => "Server rejected request format (400) — auto-sync paused.",

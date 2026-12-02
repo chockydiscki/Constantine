@@ -206,6 +206,30 @@ public sealed class TrackerSyncClientTests
         Assert.DoesNotContain("ff14bs_sync_secret_token", result.Message, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData("Warrior OfLight", "This website account tracks Warrior OfLight only.")]
+    [InlineData(null, "This website account tracks another character only.")]
+    [InlineData("   ", "This website account tracks another character only.")]
+    public async Task SyncSnapshotAsyncConflictMessageUsesLinkedCharacterWhenKnown(
+        string? linkedCharacterName,
+        string expectedMessage)
+    {
+        using StubHttpMessageHandler handler = new(_ => new HttpResponseMessage(HttpStatusCode.Conflict));
+        using TrackerSyncClient client = new(TestBaseUri, handler, delayAsync: NoDelayAsync);
+
+        SyncSnapshotResult result = await client.SyncSnapshotAsync(
+            "ff14bs_sync_secret_token",
+            CreateSampleSnapshot(),
+            CancellationToken.None,
+            linkedCharacterName);
+
+        Assert.False(result.IsSuccess);
+        Assert.True(result.ShouldPauseAutoSync);
+        Assert.Contains(expectedMessage, result.Message, StringComparison.Ordinal);
+        Assert.Contains("use a separate website account", result.Message, StringComparison.Ordinal);
+        Assert.Contains("auto-sync paused", result.Message, StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task SyncSnapshotAsyncRetriesOnceOnServiceUnavailable()
     {

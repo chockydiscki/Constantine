@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.Numerics;
 using Constantine.Core;
@@ -65,7 +66,7 @@ internal sealed class MainWindow : Window
 
         SizeConstraints = new WindowSizeConstraints
         {
-            MinimumSize = new Vector2(460, 420),
+            MinimumSize = new Vector2(460, 480),
             MaximumSize = new Vector2(900, 900),
         };
     }
@@ -93,7 +94,16 @@ internal sealed class MainWindow : Window
                 ImGui.TextUnformatted($"Ready — {snapshotView.CharacterName} ({snapshotView.HomeWorld}) [{snapshotView.CharacterHashPrefix}]");
             }
 
-            ImGui.TextUnformatted($"Unlocked duties: {snapshotView.DutiesUnlockedCount}    Cleared duties: {snapshotView.DutiesCompletedCount}    Loaded categories: {snapshotView.LoadedCategoryCount}");
+            ImGui.TextUnformatted($"Unlocked duties: {snapshotView.DutiesUnlockedCount}    Cleared duties: {snapshotView.DutiesCompletedCount}");
+            if (ImGui.TreeNodeEx($"Collectibles ({snapshotView.LoadedCategoryCount} categories loaded)###CollectiblesSummary"))
+            {
+                foreach ((string key, string label) in ProgressionCategories.Collectibles)
+                {
+                    ImGui.TextUnformatted($"{label}: {snapshotView.OwnedCounts.GetValueOrDefault(key)}");
+                }
+
+                ImGui.TreePop();
+            }
 
             if (snapshotView.LastRefreshedAt is { } refreshedAt)
             {

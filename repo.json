@@ -3,8 +3,8 @@
     "Author": "Disco",
     "Name": "Constantine",
     "InternalName": "Constantine",
-    "AssemblyVersion": "1.0.0.0",
-    "Description": "Read-only Dalamud plugin that exports unlocked and cleared FFXIV duties to JSON or syncs them over HTTPS to the FFXIV Dungeon Tracker.",
+    "AssemblyVersion": "1.1.0.0",
+    "Description": "Read-only Dalamud plugin that reads your own character's progress, like duties and collectibles, and exports it to JSON or syncs it over HTTPS to the FFXIV Dungeon Tracker.",
     "ApplicableVersion": "any",
     "RepoUrl": "https://github.com/chockydiscki/Constantine",
     "Tags": [
@@ -19,13 +19,13 @@
     "LoadSync": false,
     "CanUnloadAsync": false,
     "LoadPriority": 0,
-    "Punchline": "Sync unlocked and cleared duties to FFXIV Dungeon Tracker or export JSON locally.",
+    "Punchline": "Sync your character's progress (duties, collectibles and more) to FFXIV Dungeon Tracker or export JSON locally.",
     "AcceptsFeedback": false,
     "IconUrl": "https://raw.githubusercontent.com/chockydiscki/Constantine/main/src/Constantine/images/icon.png",
-    "DownloadLinkInstall": "https://github.com/chockydiscki/Constantine/releases/download/v1.0.0/latest.zip",
-    "DownloadLinkUpdate": "https://github.com/chockydiscki/Constantine/releases/download/v1.0.0/latest.zip",
-    "DownloadLinkTesting": "https://github.com/chockydiscki/Constantine/releases/download/v1.0.0/latest.zip",
+    "DownloadLinkInstall": "https://github.com/chockydiscki/Constantine/releases/download/v1.1.0/latest.zip",
+    "DownloadLinkUpdate": "https://github.com/chockydiscki/Constantine/releases/download/v1.1.0/latest.zip",
+    "DownloadLinkTesting": "https://github.com/chockydiscki/Constantine/releases/download/v1.1.0/latest.zip",
     "IsTestingExclusive": false,
-    "LastUpdate": 1795975747
+    "LastUpdate": 1796180893
   }
 ]
