@@ -64,6 +64,7 @@ public sealed class Plugin : IDalamudPlugin
         IGameCategoryCollector[] collectors =
         [
             new DutyCollector(unlockState, dataManager, pluginLog),
+            new QuestCollector(unlockState, dataManager, pluginLog),
             new OwnedRowCollector<MountSheet>(ProgressionCategories.Mounts, dataManager, pluginLog, static row => !row.Singular.IsEmpty, unlockState.IsMountUnlocked),
             new OwnedRowCollector<CompanionSheet>(ProgressionCategories.Minions, dataManager, pluginLog, static row => !row.Singular.IsEmpty, unlockState.IsCompanionUnlocked),
             new OwnedRowCollector<OrchestrionSheet>(ProgressionCategories.OrchestrionRolls, dataManager, pluginLog, static row => !row.Name.IsEmpty, unlockState.IsOrchestrionUnlocked),

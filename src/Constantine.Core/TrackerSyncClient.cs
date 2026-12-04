@@ -146,7 +146,7 @@ public static class SyncTokenValidator
 
 public sealed class TrackerSyncClient : IDisposable
 {
-    public const string DefaultUserAgent = "Constantine/1.1.0";
+    public const string DefaultUserAgent = "Constantine/1.2.0";
     public const int GzipThresholdBytes = 4096;
     public const int MaxWireBodyBytes = 65536;
 

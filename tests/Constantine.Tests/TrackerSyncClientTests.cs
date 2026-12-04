@@ -354,7 +354,8 @@ public sealed class TrackerSyncClientTests
 
         CharacterSyncSnapshot? parsed = CharacterSyncJsonSerializer.DeserializeSnapshot(decompressedJson);
         Assert.NotNull(parsed);
-        Assert.Equal(2000, parsed.Categories[ProgressionCategories.Duties].Unlocked.Length);
+        Assert.NotNull(parsed.Categories[ProgressionCategories.Duties].Unlocked);
+        Assert.Equal(2000, parsed.Categories[ProgressionCategories.Duties].Unlocked!.Length);
     }
 
     [Fact]

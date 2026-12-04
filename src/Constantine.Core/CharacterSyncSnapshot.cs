@@ -8,6 +8,7 @@ namespace Constantine.Core;
 public static class ProgressionCategories
 {
     public const string Duties = "duties";
+    public const string Quests = "quests";
     public const string Mounts = "mounts";
     public const string Minions = "minions";
     public const string OrchestrionRolls = "orchestrion_rolls";
@@ -36,13 +37,13 @@ public static class ProgressionCategories
 public sealed record CategoryReadResult(
     string CategoryKey,
     bool IsLoaded,
-    uint[] UnlockedIds,
+    uint[]? UnlockedIds,
     uint[]? CompletedIds = null)
 {
     public static CategoryReadResult NotLoaded(string categoryKey)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(categoryKey);
-        return new CategoryReadResult(categoryKey, IsLoaded: false, UnlockedIds: [], CompletedIds: null);
+        return new CategoryReadResult(categoryKey, IsLoaded: false, UnlockedIds: null, CompletedIds: null);
     }
 
     public static CategoryReadResult Loaded(
@@ -53,6 +54,15 @@ public sealed record CategoryReadResult(
         ArgumentException.ThrowIfNullOrWhiteSpace(categoryKey);
         ArgumentNullException.ThrowIfNull(unlockedIds);
         return new CategoryReadResult(categoryKey, IsLoaded: true, UnlockedIds: unlockedIds, CompletedIds: completedIds);
+    }
+
+    public static CategoryReadResult LoadedCompleted(
+        string categoryKey,
+        uint[] completedIds)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(categoryKey);
+        ArgumentNullException.ThrowIfNull(completedIds);
+        return new CategoryReadResult(categoryKey, IsLoaded: true, UnlockedIds: null, CompletedIds: completedIds);
     }
 }
 
@@ -69,7 +79,8 @@ public sealed record RawCharacterCapture
 public sealed record CategoryProgressPayload
 {
     [JsonPropertyName("unlocked")]
-    public uint[] Unlocked { get; init; } = [];
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public uint[]? Unlocked { get; init; }
 
     [JsonPropertyName("completed")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]

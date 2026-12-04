@@ -1,7 +1,7 @@
 # Constantine
 
 A [Dalamud](https://github.com/goatcorp/Dalamud) plugin for Final Fantasy
-XIV that ticks off your progress, like duties and collectibles, on
+XIV that ticks off your progress, like duties, quests and collectibles, on
 [FFXIV Dungeon Tracker](https://www.basicff14dungeontracker.quest).
 
 ## Installation
@@ -23,7 +23,7 @@ Constantine is not in Dalamud's main plugin list; add its repository once:
 
 ## What it sends
 
-The plugin sends your own character's progress, like duties and
+The plugin sends your own character's progress, like duties, quests and
 collectibles, your character's name and home world, and a SHA-256 hash of
 your character's internal game ID, made by the plugin, so alts can be told
 apart. It sends them only to FFXIV Dungeon Tracker.

@@ -33,6 +33,7 @@ public sealed record CoordinatorSnapshotView
     public string HomeWorld { get; init; } = string.Empty;
     public int DutiesUnlockedCount { get; init; }
     public int DutiesCompletedCount { get; init; }
+    public int QuestsCompletedCount { get; init; }
     /// <summary>Owned rows per collectible category key (ProgressionCategories.Collectibles).</summary>
     public IReadOnlyDictionary<string, int> OwnedCounts { get; init; } = new Dictionary<string, int>();
     public int LoadedCategoryCount { get; init; }
@@ -801,7 +802,7 @@ public sealed class SyncCoordinator : IDisposable
     }
 
     private static int OwnedCount(CharacterSyncSnapshot snapshot, string categoryKey) =>
-        snapshot.Categories.TryGetValue(categoryKey, out CategoryProgressPayload? payload) ? payload.Unlocked.Length : 0;
+        snapshot.Categories.TryGetValue(categoryKey, out CategoryProgressPayload? payload) ? payload.Unlocked?.Length ?? 0 : 0;
 
     private void PublishSnapshot(CharacterSyncSnapshot fullSnapshot)
     {
@@ -811,9 +812,13 @@ public sealed class SyncCoordinator : IDisposable
         int dutiesCompleted = 0;
         if (fullSnapshot.Categories.TryGetValue(ProgressionCategories.Duties, out CategoryProgressPayload? dutiesPayload))
         {
-            dutiesUnlocked = dutiesPayload.Unlocked.Length;
+            dutiesUnlocked = dutiesPayload.Unlocked?.Length ?? 0;
             dutiesCompleted = dutiesPayload.Completed?.Length ?? 0;
         }
+
+        int questsCompleted = fullSnapshot.Categories.TryGetValue(ProgressionCategories.Quests, out CategoryProgressPayload? questsPayload)
+            ? questsPayload.Completed?.Length ?? 0
+            : 0;
 
         Volatile.Write(ref _snapshotView, new CoordinatorSnapshotView
         {
@@ -824,6 +829,7 @@ public sealed class SyncCoordinator : IDisposable
             HomeWorld = fullSnapshot.HomeWorld,
             DutiesUnlockedCount = dutiesUnlocked,
             DutiesCompletedCount = dutiesCompleted,
+            QuestsCompletedCount = questsCompleted,
             OwnedCounts = ProgressionCategories.Collectibles.ToDictionary(c => c.Key, c => OwnedCount(fullSnapshot, c.Key)),
             LoadedCategoryCount = fullSnapshot.Categories.Count,
             LastRefreshedAt = DateTimeOffset.UtcNow,

@@ -57,6 +57,7 @@ public sealed class CharacterSyncSnapshotJsonTests
         Assert.NotNull(roundTripped);
         Assert.Equal(snapshot.CharacterHash, roundTripped.CharacterHash);
         CategoryProgressPayload roundTrippedDuties = roundTripped.Categories[ProgressionCategories.Duties];
+        Assert.NotNull(roundTrippedDuties.Unlocked);
         Assert.Equal([2u, 3u, 4u, 944u], roundTrippedDuties.Unlocked);
         Assert.NotNull(roundTrippedDuties.Completed);
         Assert.Equal([2u, 4u], roundTrippedDuties.Completed);

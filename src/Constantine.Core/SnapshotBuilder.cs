@@ -92,13 +92,19 @@ public static class SnapshotBuilder
         hasher.AppendData(separator);
 
         Span<byte> uintBuffer = stackalloc byte[sizeof(uint)];
-        BinaryPrimitives.WriteUInt32LittleEndian(uintBuffer, (uint)category.UnlockedIds.Length);
-        hasher.AppendData(uintBuffer);
+        Span<byte> unlockedPresence = [category.UnlockedIds is not null ? (byte)1 : (byte)0];
+        hasher.AppendData(unlockedPresence);
 
-        foreach (uint unlockedId in category.UnlockedIds)
+        if (category.UnlockedIds is { } unlockedIds)
         {
-            BinaryPrimitives.WriteUInt32LittleEndian(uintBuffer, unlockedId);
+            BinaryPrimitives.WriteUInt32LittleEndian(uintBuffer, (uint)unlockedIds.Length);
             hasher.AppendData(uintBuffer);
+
+            foreach (uint unlockedId in unlockedIds)
+            {
+                BinaryPrimitives.WriteUInt32LittleEndian(uintBuffer, unlockedId);
+                hasher.AppendData(uintBuffer);
+            }
         }
 
         hasher.AppendData(separator);

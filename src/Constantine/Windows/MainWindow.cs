@@ -95,7 +95,8 @@ internal sealed class MainWindow : Window
             }
 
             ImGui.TextUnformatted($"Unlocked duties: {snapshotView.DutiesUnlockedCount}    Cleared duties: {snapshotView.DutiesCompletedCount}");
-            if (ImGui.TreeNodeEx($"Collectibles ({snapshotView.LoadedCategoryCount} categories loaded)###CollectiblesSummary"))
+            ImGui.TextUnformatted($"Completed quests: {snapshotView.QuestsCompletedCount}");
+            if (ImGui.TreeNodeEx($"Collectibles ({ProgressionCategories.Collectibles.Length} kinds)###CollectiblesSummary"))
             {
                 foreach ((string key, string label) in ProgressionCategories.Collectibles)
                 {
@@ -121,6 +122,7 @@ internal sealed class MainWindow : Window
             }
 
             ImGui.TextUnformatted("Unlocked duties: 0    Cleared duties: 0");
+            ImGui.TextUnformatted("Completed quests: 0");
         }
 
         if (ImGui.Button("Refresh"))

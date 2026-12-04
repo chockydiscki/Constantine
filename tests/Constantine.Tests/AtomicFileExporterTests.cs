@@ -52,6 +52,7 @@ public sealed class AtomicFileExporterTests
             Assert.NotNull(parsed);
             Assert.Equal(2, parsed.SchemaVersion);
             Assert.True(parsed.Categories.TryGetValue(ProgressionCategories.Duties, out CategoryProgressPayload? duties));
+            Assert.NotNull(duties.Unlocked);
             Assert.Equal([4u], duties.Unlocked);
             Assert.NotNull(duties.Completed);
             Assert.Equal([4u], duties.Completed);

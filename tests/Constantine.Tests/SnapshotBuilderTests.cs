@@ -23,6 +23,7 @@ public sealed class SnapshotBuilderTests
 
         Assert.True(result.IsLoaded);
         Assert.Equal(ProgressionCategories.Duties, result.CategoryKey);
+        Assert.NotNull(result.UnlockedIds);
         Assert.Equal([2u, 4u, 944u], result.UnlockedIds);
         Assert.NotNull(result.CompletedIds);
         Assert.Equal([2u, 4u], result.CompletedIds);
@@ -43,6 +44,7 @@ public sealed class SnapshotBuilderTests
 
         CategoryReadResult result = SnapshotBuilder.BuildDutyCategory(entries);
 
+        Assert.NotNull(result.UnlockedIds);
         Assert.Equal([4u], result.UnlockedIds);
         Assert.NotNull(result.CompletedIds);
         Assert.Equal([4u], result.CompletedIds);
