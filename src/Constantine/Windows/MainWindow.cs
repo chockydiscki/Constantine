@@ -106,6 +106,21 @@ internal sealed class MainWindow : Window
                 ImGui.TreePop();
             }
 
+            if (ImGui.TreeNodeEx($"Logs ({ProgressionCategories.Logs.Length} kinds)###LogsSummary"))
+            {
+                foreach ((string key, string label) in ProgressionCategories.Logs)
+                {
+                    ImGui.TextUnformatted($"{label}: {snapshotView.OwnedCounts.GetValueOrDefault(key)}");
+                }
+
+                using (ImRaii.PushColor(ImGuiCol.Text, MutedColor))
+                {
+                    ImGui.TextWrapped("Achievements sync after the game has loaded them: open the Achievements window once after logging in.");
+                }
+
+                ImGui.TreePop();
+            }
+
             if (snapshotView.LastRefreshedAt is { } refreshedAt)
             {
                 using (ImRaii.PushColor(ImGuiCol.Text, MutedColor))

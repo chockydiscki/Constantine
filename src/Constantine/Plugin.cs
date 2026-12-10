@@ -11,6 +11,9 @@ using Dalamud.Interface.Windowing;
 using Dalamud.Networking.Http;
 using Dalamud.Plugin;
 using Dalamud.Plugin.Services;
+using AchievementSheet = Lumina.Excel.Sheets.Achievement;
+using AdventureSheet = Lumina.Excel.Sheets.Adventure;
+using AozActionSheet = Lumina.Excel.Sheets.AozAction;
 using BuddyEquipSheet = Lumina.Excel.Sheets.BuddyEquip;
 using CharaMakeCustomizeSheet = Lumina.Excel.Sheets.CharaMakeCustomize;
 using CompanionSheet = Lumina.Excel.Sheets.Companion;
@@ -20,6 +23,7 @@ using MountSheet = Lumina.Excel.Sheets.Mount;
 using OrchestrionSheet = Lumina.Excel.Sheets.Orchestrion;
 using OrnamentSheet = Lumina.Excel.Sheets.Ornament;
 using TripleTriadCardSheet = Lumina.Excel.Sheets.TripleTriadCard;
+using TripleTriadResidentSheet = Lumina.Excel.Sheets.TripleTriadResident;
 
 namespace Constantine;
 
@@ -92,6 +96,18 @@ public sealed class Plugin : IDalamudPlugin
                 static row => !row.Name.IsEmpty,
                 unlockState.IsGlassesUnlocked,
                 groupOf: static row => row.Style.RowId),
+
+            // The website's Logs page (its src/md/features/logs.md).
+            new OwnedRowCollector<AchievementSheet>(
+                ProgressionCategories.Achievements,
+                dataManager,
+                pluginLog,
+                static row => !row.Name.IsEmpty,
+                unlockState.IsAchievementComplete,
+                isReady: () => unlockState.IsAchievementListLoaded),
+            new OwnedRowCollector<AdventureSheet>(ProgressionCategories.Sightseeing, dataManager, pluginLog, static row => !row.Name.IsEmpty, unlockState.IsAdventureComplete),
+            new OwnedRowCollector<AozActionSheet>(ProgressionCategories.BlueMageSpells, dataManager, pluginLog, static row => row.Action.RowId != 0, unlockState.IsAozActionUnlocked),
+            new OwnedRowCollector<TripleTriadResidentSheet>(ProgressionCategories.TripleTriadNpcs, dataManager, pluginLog, static _ => true, TripleTriadNpcs.IsBeaten),
         ];
         DalamudSnapshotSource snapshotSource = new(clientState, playerState, objectTable, dataManager, framework, pluginLog, collectors);
 

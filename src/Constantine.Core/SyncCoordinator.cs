@@ -830,7 +830,7 @@ public sealed class SyncCoordinator : IDisposable
             DutiesUnlockedCount = dutiesUnlocked,
             DutiesCompletedCount = dutiesCompleted,
             QuestsCompletedCount = questsCompleted,
-            OwnedCounts = ProgressionCategories.Collectibles.ToDictionary(c => c.Key, c => OwnedCount(fullSnapshot, c.Key)),
+            OwnedCounts = ProgressionCategories.Collectibles.Concat(ProgressionCategories.Logs).ToDictionary(c => c.Key, c => OwnedCount(fullSnapshot, c.Key)),
             LoadedCategoryCount = fullSnapshot.Categories.Count,
             LastRefreshedAt = DateTimeOffset.UtcNow,
         });

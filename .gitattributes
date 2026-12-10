@@ -3,3 +3,15 @@
 *.cmd text eol=crlf
 *.bat text eol=crlf
 *.png binary
+
+# Keep docs, specs, tests, handoff notes, and agent files out of release archives
+/AGENTS.md export-ignore
+/KNOWLEDGE.md export-ignore
+/WINDOWS-INSTRUCTIONS.md export-ignore
+/TASKS.md export-ignore
+/.gitleaks.toml export-ignore
+/.editorconfig export-ignore
+/docs export-ignore
+/src/md export-ignore
+/scripts export-ignore
+/tests export-ignore

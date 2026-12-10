@@ -18,6 +18,10 @@ public static class ProgressionCategories
     public const string Bardings = "bardings";
     public const string FashionAccessories = "fashion_accessories";
     public const string Facewear = "facewear";
+    public const string Achievements = "achievements";
+    public const string Sightseeing = "sightseeing";
+    public const string BlueMageSpells = "blue_mage_spells";
+    public const string TripleTriadNpcs = "triple_triad_npcs";
 
     /// <summary>The collectible categories and their names in the window, in the site's order.</summary>
     public static readonly (string Key, string Label)[] Collectibles =
@@ -31,6 +35,15 @@ public static class ProgressionCategories
         (Bardings, "Bardings"),
         (FashionAccessories, "Fashion accessories"),
         (Facewear, "Facewear"),
+    ];
+
+    /// <summary>The website's Logs page categories and their names in the window, in the site's order.</summary>
+    public static readonly (string Key, string Label)[] Logs =
+    [
+        (Achievements, "Achievements"),
+        (Sightseeing, "Sightseeing log"),
+        (BlueMageSpells, "Blue Mage spells"),
+        (TripleTriadNpcs, "Triple Triad opponents"),
     ];
 }
 
